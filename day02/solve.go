@@ -6,7 +6,11 @@ import (
 	"io"
 	"log"
 	"os"
-	"slices"
+)
+
+const (
+	pat = "roygbv"
+	N   = len(pat)
 )
 
 func chk(err error) {
@@ -22,54 +26,26 @@ func must[T any](t T, err error) T {
 	return t
 }
 
-type pair struct{ a, b byte }
-
-func parta(program string) int {
-	const pat = "roygbv"
-	travel := make(map[pair]int)
-	for i := range pat {
-		for j := range pat {
-			key := pair{pat[i], pat[j]}
-			d := 1
-			for pat[(i+d)%len(pat)] != pat[j] {
-				d++
-			}
-			travel[key] = d
+func findNext(i int, c byte) int {
+	for j := range N {
+		if pat[(i+j+1)%N] == c {
+			return j + 1
 		}
 	}
+	return 0
+}
 
+func parta(program string) int {
 	var pos, dist int
 	for i := range program {
-		key := pair{pat[pos], program[i]}
-		d := travel[key]
+		d := findNext(pos, program[i])
 		dist += d
-		pos = (pos + d) % len(pat)
+		pos = (pos + d) % N
 	}
 	return dist
 }
 
-type away struct {
-	c byte
-	d int
-}
-
 func partb(program string) int {
-	const pat = "roygbv"
-	travel := make(map[byte][]away)
-	for i := range pat {
-		var aways []away
-		for j := range pat {
-			d := 1
-			for pat[(i+d)%len(pat)] != pat[j] {
-				d++
-			}
-			aways = append(aways, away{pat[j], d})
-		}
-
-		slices.SortFunc(aways, func(a, b away) int { return b.d - a.d })
-		travel[pat[i]] = aways
-	}
-
 	freq := make(map[byte]int)
 	for i := range program {
 		freq[program[i]]++
@@ -77,11 +53,13 @@ func partb(program string) int {
 
 	var pos, dist int
 	for range len(program) {
-		for _, a := range travel[pat[pos]] {
-			if freq[a.c] > 0 {
-				freq[a.c]--
-				dist += a.d
-				pos = (pos + a.d) % len(pat)
+		for n := range N {
+			d := N - n
+			c := pat[(pos+d)%N]
+			if freq[c] > 0 {
+				freq[c]--
+				dist += d
+				pos = (pos + d) % N
 				break
 			}
 		}
@@ -103,8 +81,7 @@ func main() {
 	log.SetFlags(0)
 	inputFile := flag.String("i", "input", "input file")
 	flag.Parse()
-	f, err := os.Open(*inputFile)
-	chk(err)
+	f := must(os.Open(*inputFile))
 	defer f.Close()
 
 	a, b := solve(f)
