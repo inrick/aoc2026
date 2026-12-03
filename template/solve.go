@@ -8,8 +8,6 @@ import (
 	"os"
 )
 
-var inputFile = flag.String("i", "input", "input file")
-
 func chk(err error) {
 	if err != nil {
 		log.Fatal(err)
@@ -46,9 +44,9 @@ func solve(r io.Reader) (int, int) {
 
 func main() {
 	log.SetFlags(0)
+	inputFile := flag.String("i", "input", "input file")
 	flag.Parse()
-	f, err := os.Open(*inputFile)
-	chk(err)
+	f := must(os.Open(*inputFile))
 	defer f.Close()
 
 	a, b := solve(f)
