@@ -85,8 +85,7 @@ func main() {
 	log.SetFlags(0)
 	inputFile := flag.String("i", "input", "input file")
 	flag.Parse()
-	f, err := os.Open(*inputFile)
-	chk(err)
+	f := must(os.Open(*inputFile))
 	defer f.Close()
 
 	a, b := solve(f)
