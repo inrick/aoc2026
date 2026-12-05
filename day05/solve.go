@@ -22,10 +22,6 @@ func must[T any](t T, err error) T {
 	return t
 }
 
-type Display struct {
-	val int
-}
-
 type ButOp int
 
 const (
@@ -42,52 +38,51 @@ type Button struct {
 	x, y int
 }
 
-func (d *Display) eval(b Button) {
+func eval(n int, b Button) int {
 	switch b.op {
 	case ButAppend:
-		d.val *= 10
-		d.val += b.x
+		return n*10 + b.x
 	case ButMul:
-		d.val *= b.x
+		return n * b.x
 	case ButDiv:
-		d.val /= b.x
+		return n / b.x
 	case ButReplace:
-		digits := digitBase(d.val, 10)
+		digits := digitBase(n, 10)
 		for i := range digits {
-			if digit(digits[i]) == b.x {
-				digits[i] = byte(b.y) + '0'
+			if digits[i] == b.x {
+				digits[i] = b.y
 			}
 		}
-		d.val = fromDigitBase(digits, 10)
+		return fromDigitBase(digits, 10)
 	case ButOct:
-		d.val = fromDigitBase(digitBase(d.val, 8), 10)
+		return fromDigitBase(digitBase(n, 8), 10)
 	case ButBksp:
-		d.val /= 10
+		return n / 10
 	default:
 		panic("unknown button")
 	}
 }
 
-func fromDigitBase(bb []byte, base int) int {
-	n, N := 0, 1
-	for i := len(bb); i > 0; i-- {
-		n += N * digit(bb[i-1])
-		N *= base
-	}
-	return n
-}
-
-func digitBase(n, base int) []byte {
+func digitBase(n, base int) []int {
 	if n == 0 {
-		return []byte{'0'}
+		return []int{0}
 	}
 	size := 1 + int(math.Floor(math.Log(float64(n))/math.Log(float64(base))))
-	res := make([]byte, size)
-	for i := size; i > 0; i-- {
-		res[i-1] = byte(n%base) + '0'
+	res := make([]int, size)
+	for i := len(res); i > 0; i-- {
+		res[i-1] = n % base
 		n /= base
 	}
 	return res
+}
+
+func fromDigitBase(nn []int, base int) int {
+	n, N := 0, 1
+	for i := len(nn); i > 0; i-- {
+		n += N * nn[i-1]
+		N *= base
+	}
+	return n
 }
 
 func parse(s string) Button {
@@ -122,24 +117,19 @@ func parse(s string) Button {
 
 func digit(c byte) int { return int(c - '0') }
 
-func evalA(d *Display, seen map[int]bool, depth int, buttons []Button) {
+func evalA(disp int, seen map[int]bool, depth int, buttons []Button) {
+	seen[disp] = true
 	if depth == 4 {
 		return
 	}
 	for _, b := range buttons {
-		pre := d.val
-		d.eval(b)
-		seen[d.val] = true
-		evalA(d, seen, depth+1, buttons)
-		d.val = pre
+		evalA(eval(disp, b), seen, depth+1, buttons)
 	}
 }
 
 func parta(buttons []Button) int {
-	var d Display
 	seen := make(map[int]bool)
-	seen[0] = true
-	evalA(&d, seen, 1, buttons)
+	evalA(0, seen, 1, buttons)
 	N := 0
 	for k := range seen {
 		N += k
@@ -147,23 +137,19 @@ func parta(buttons []Button) int {
 	return N
 }
 
-func evalB(d *Display, seen map[int]bool, buttons []Button) {
+func evalB(disp int, seen map[int]bool, buttons []Button) {
+	seen[disp] = true
 	for _, b := range buttons {
-		pre := d.val
-		d.eval(b)
-		if len(digitBase(d.val, 10)) <= 4 && !seen[d.val] {
-			seen[d.val] = true
-			evalB(d, seen, buttons)
+		n := eval(disp, b)
+		if n < 10000 && !seen[n] {
+			evalB(n, seen, buttons)
 		}
-		d.val = pre
 	}
 }
 
 func partb(buttons []Button) int {
-	var d Display
 	seen := make(map[int]bool)
-	seen[0] = true
-	evalB(&d, seen, buttons)
+	evalB(0, seen, buttons)
 	N := 0
 	for k := range seen {
 		N += k
