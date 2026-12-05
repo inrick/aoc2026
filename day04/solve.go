@@ -7,6 +7,7 @@ import (
 	"io"
 	"log"
 	"os"
+	"slices"
 )
 
 func chk(err error) {
@@ -51,11 +52,7 @@ func parta(input [][]byte) int {
 }
 
 func partb(input [][]byte) int {
-	var fullInput []byte
-	for _, bb := range input {
-		fullInput = append(fullInput, bb...)
-	}
-	return minInstrLen(fullInput)
+	return minInstrLen(slices.Concat(input...))
 }
 
 func solve(r io.Reader) (int, int) {
