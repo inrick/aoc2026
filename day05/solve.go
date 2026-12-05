@@ -5,7 +5,6 @@ import (
 	"flag"
 	"io"
 	"log"
-	"math"
 	"os"
 )
 
@@ -47,15 +46,9 @@ func eval(n int, b Button) int {
 	case ButDiv:
 		return n / b.x
 	case ButReplace:
-		digits := digitBase(n, 10)
-		for i := range digits {
-			if digits[i] == b.x {
-				digits[i] = b.y
-			}
-		}
-		return fromDigitBase(digits, 10)
+		return replace(n, b.x, b.y)
 	case ButOct:
-		return fromDigitBase(digitBase(n, 8), 10)
+		return oct(n)
 	case ButBksp:
 		return n / 10
 	default:
@@ -63,26 +56,32 @@ func eval(n int, b Button) int {
 	}
 }
 
-func digitBase(n, base int) []int {
-	if n == 0 {
-		return []int{0}
+func replace(n, x, y int) int {
+	m, N := 0, 1
+	if n == 0 && x == 0 {
+		return y
 	}
-	size := 1 + int(math.Floor(math.Log(float64(n))/math.Log(float64(base))))
-	res := make([]int, size)
-	for i := len(res); i > 0; i-- {
-		res[i-1] = n % base
-		n /= base
+	for n > 0 {
+		d := n % 10
+		if d == x {
+			d = y
+		}
+		m += d * N
+		n /= 10
+		N *= 10
 	}
-	return res
+	return m
 }
 
-func fromDigitBase(nn []int, base int) int {
-	n, N := 0, 1
-	for i := len(nn); i > 0; i-- {
-		n += N * nn[i-1]
-		N *= base
+func oct(n int) int {
+	m, N := 0, 1
+	for n > 0 {
+		d := n % 8
+		m += d * N
+		n /= 8
+		N *= 10
 	}
-	return n
+	return m
 }
 
 func parse(s string) Button {
