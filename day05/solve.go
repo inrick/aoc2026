@@ -2,13 +2,11 @@ package main
 
 import (
 	"bufio"
-	"bytes"
 	"flag"
 	"io"
 	"log"
 	"math"
 	"os"
-	"strconv"
 )
 
 func chk(err error) {
@@ -25,7 +23,7 @@ func must[T any](t T, err error) T {
 }
 
 type Display struct {
-	val []byte
+	val int
 }
 
 type ButOp int
@@ -41,67 +39,53 @@ const (
 
 type Button struct {
 	op   ButOp
-	x, y byte
-}
-
-func NewDisplay() *Display {
-	return &Display{val: []byte{'0'}}
-}
-
-func (d *Display) num() int {
-	n, N := 0, 1
-	for i := len(d.val); i > 0; i-- {
-		n += N * digit(d.val[i-1])
-		N *= 10
-	}
-	return n
-}
-
-func (d *Display) set(n int) {
-	s := strconv.Itoa(n)
-	d.val = []byte(s)
+	x, y int
 }
 
 func (d *Display) eval(b Button) {
 	switch b.op {
 	case ButAppend:
-		if len(d.val) == 1 && d.val[0] == '0' {
-			d.val[0] = b.x
-		} else {
-			d.val = append(d.val, b.x)
-		}
+		d.val *= 10
+		d.val += b.x
 	case ButMul:
-		d.set(d.num() * digit(b.x))
+		d.val *= b.x
 	case ButDiv:
-		d.set(d.num() / digit(b.x))
+		d.val /= b.x
 	case ButReplace:
-		for i := range d.val {
-			if d.val[i] == b.x {
-				d.val[i] = b.y
+		digits := digitBase(d.val, 10)
+		for i := range digits {
+			if digit(digits[i]) == b.x {
+				digits[i] = byte(b.y) + '0'
 			}
 		}
+		d.val = fromDigitBase(digits, 10)
 	case ButOct:
-		d.val = oct(d.num())
+		d.val = fromDigitBase(digitBase(d.val, 8), 10)
 	case ButBksp:
-		if len(d.val) == 1 {
-			d.val = []byte{'0'}
-		} else {
-			d.val = d.val[:len(d.val)-1]
-		}
+		d.val /= 10
 	default:
 		panic("unknown button")
 	}
 }
 
-func oct(n int) []byte {
+func fromDigitBase(bb []byte, base int) int {
+	n, N := 0, 1
+	for i := len(bb); i > 0; i-- {
+		n += N * digit(bb[i-1])
+		N *= base
+	}
+	return n
+}
+
+func digitBase(n, base int) []byte {
 	if n == 0 {
 		return []byte{'0'}
 	}
-	size := 1 + int(math.Floor(math.Log(float64(n))/math.Log(float64(8))))
+	size := 1 + int(math.Floor(math.Log(float64(n))/math.Log(float64(base))))
 	res := make([]byte, size)
 	for i := size; i > 0; i-- {
-		res[i-1] = byte(n%8) + '0'
-		n /= 8
+		res[i-1] = byte(n%base) + '0'
+		n /= base
 	}
 	return res
 }
@@ -115,10 +99,10 @@ func parse(s string) Button {
 	switch txt[0] {
 	case '*':
 		b.op = ButMul
-		b.x = txt[1]
+		b.x = digit(txt[1])
 	case '/':
 		b.op = ButDiv
-		b.x = txt[1]
+		b.x = digit(txt[1])
 	case 'o':
 		b.op = ButOct
 	case 'b':
@@ -126,11 +110,11 @@ func parse(s string) Button {
 	default:
 		if len(txt) == 4 {
 			b.op = ButReplace
-			b.x = txt[0]
-			b.y = txt[3]
+			b.x = digit(txt[0])
+			b.y = digit(txt[3])
 		} else {
 			b.op = ButAppend
-			b.x = txt[0]
+			b.x = digit(txt[0])
 		}
 	}
 	return b
@@ -143,19 +127,19 @@ func evalA(d *Display, seen map[int]bool, depth int, buttons []Button) {
 		return
 	}
 	for _, b := range buttons {
-		pre := bytes.Clone(d.val)
+		pre := d.val
 		d.eval(b)
-		seen[d.num()] = true
+		seen[d.val] = true
 		evalA(d, seen, depth+1, buttons)
 		d.val = pre
 	}
 }
 
 func parta(buttons []Button) int {
-	d := NewDisplay()
+	var d Display
 	seen := make(map[int]bool)
 	seen[0] = true
-	evalA(d, seen, 1, buttons)
+	evalA(&d, seen, 1, buttons)
 	N := 0
 	for k := range seen {
 		N += k
@@ -165,11 +149,10 @@ func parta(buttons []Button) int {
 
 func evalB(d *Display, seen map[int]bool, buttons []Button) {
 	for _, b := range buttons {
-		pre := bytes.Clone(d.val)
+		pre := d.val
 		d.eval(b)
-		n := d.num()
-		if len(d.val) <= 4 && !seen[n] {
-			seen[n] = true
+		if len(digitBase(d.val, 10)) <= 4 && !seen[d.val] {
+			seen[d.val] = true
 			evalB(d, seen, buttons)
 		}
 		d.val = pre
@@ -177,10 +160,10 @@ func evalB(d *Display, seen map[int]bool, buttons []Button) {
 }
 
 func partb(buttons []Button) int {
-	d := NewDisplay()
+	var d Display
 	seen := make(map[int]bool)
 	seen[0] = true
-	evalB(d, seen, buttons)
+	evalB(&d, seen, buttons)
 	N := 0
 	for k := range seen {
 		N += k
